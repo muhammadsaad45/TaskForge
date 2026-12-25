@@ -30,3 +30,5 @@ Thumbs.db
 *.log
 *.sql
 *.dump
+test_*.db
+*.sqlite3
