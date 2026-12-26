@@ -5,7 +5,7 @@
 
 A containerized task-management REST API built with Python and FastAPI, designed as a Cloud & DevOps portfolio project demonstrating containerization, CI/CD, Infrastructure as Code (Terraform), observability, security hardening, and a cost-conscious AWS deployment.
 
-> **Deployment Note:** The AWS architecture is currently in planning/local build stages. No AWS resources have been provisioned by TaskForge yet.
+> **Deployment Note:** Terraform Infrastructure as Code (`us-east-1`) is statically validated and Checkov-scanned. **No AWS resources have been provisioned yet** pending Step 9 plan and cost approval.
 
 ## Current Status
 
@@ -13,7 +13,8 @@ A containerized task-management REST API built with Python and FastAPI, designed
 - **Milestone 1 (Backend & Database):** Complete — SQLAlchemy 2.0 models (`users`, `projects`, `tasks`), Alembic migrations, Argon2id password hashing, JWT authentication, user-isolated CRUD endpoints, project progress summaries, structured JSON logging, and automated tests.
 - **Milestone 2 (Docker & Docker Compose):** Complete — Multi-stage non-root `Dockerfile` (`python:3.11-slim-bookworm`, `uid=10001`), `docker-compose.yml` with PostgreSQL 16 (`postgres:16-alpine`), isolated `backend_net` (`internal: true`), persistent `postgres_data` volume, health checks, and verified persistence/recovery.
 - **Milestone 3 (CI/CD & Security Scanning):** Complete — GitHub Actions `CI Pipeline` (Ruff lint/format, Pytest, PostgreSQL 16 Alembic migration round-trip, Docker build, non-root UID check, Trivy image scan) and `Security Analysis` (Trivy filesystem/secret/misconfig scan + Checkov Terraform gate).
-- **Upcoming:** Terraform AWS infrastructure (Milestone 4), single EC2 + Caddy HTTPS + ECR + S3 backups + SSM deployment, and observability (Prometheus, Grafana, Loki, Alloy).
+- **Milestone 4 (Terraform AWS IaC):** Complete (Static Validation & Checkov) — Modular `us-east-1` Terraform (`networking`, `s3_backups`, `ecr`, `iam` with GitHub OIDC, `ec2` with IMDSv2 + SSM, `monitoring`) with `dev` and `production` environments. Pending Step 9 approval before `terraform plan`/`apply`.
+- **Upcoming:** Live EC2 provisioning, Caddy HTTPS, ECR + SSM OIDC CD pipeline, Prometheus/Grafana/Loki/Alloy observability, S3 backups, and failure/recovery testing.
 
 ## Architecture & Repository Structure
 
@@ -32,6 +33,7 @@ TaskForge/
 ├── alembic/              # Database migrations
 ├── docker/               # Multi-stage Dockerfile & PID 1 entrypoint
 ├── docs/                 # Architecture, CI/CD, and security docs
+├── terraform/            # Modular AWS IaC (us-east-1) + dev/production envs
 ├── tests/                # Pytest + HTTPX automated test suite
 ├── .dockerignore
 ├── .env.example          # Environment variable template (no real secrets)
@@ -119,6 +121,20 @@ Every push and pull request to `main` triggers two least-privilege (`contents: r
 - **[Security Analysis](file:///c:/Users/XTRA/Documents/Work/TaskForge/.github/workflows/security.yml):** Runs Trivy filesystem/secret/Dockerfile misconfiguration scans (also scheduled weekly) and prepares Checkov scanning for `terraform/`.
 
 See [docs/deployment/ci-cd.md](docs/deployment/ci-cd.md) for the full pipeline architecture and OIDC deployment roadmap.
+
+## Terraform AWS Infrastructure (Static Validation Only)
+
+```powershell
+terraform fmt -check -recursive terraform
+terraform -chdir=terraform/environments/production init -backend=false
+terraform -chdir=terraform/environments/production validate
+terraform -chdir=terraform/environments/dev init -backend=false
+terraform -chdir=terraform/environments/dev validate
+```
+
+- **Architecture & Upgrade Plan:** [docs/architecture/aws-architecture.md](docs/architecture/aws-architecture.md)
+- **Cost & Pre-Deployment Review:** [docs/deployment/cost-and-deployment-plan.md](docs/deployment/cost-and-deployment-plan.md)
+- **Checkov IaC Scan Results (122 passed, 0 failed):** [docs/security/checkov-scan-results.md](docs/security/checkov-scan-results.md)
 
 ## API Endpoints
 

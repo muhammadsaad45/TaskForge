@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+set -euxo pipefail
+
+# 1. Update OS packages
+dnf update -y
+
+# 2. Configure 1 GB swapfile for t3.micro memory headroom
+if [ ! -f /swapfile ]; then
+  fallocate -l 1G /swapfile
+  chmod 600 /swapfile
+  mkswap /swapfile
+  swapon /swapfile
+  echo '/swapfile none swap sw 0 0' >> /etc/fstab
+fi
+
+# 3. Install Docker, Docker Compose v2 plugin, git, and jq
+dnf install -y docker git jq
+mkdir -p /usr/local/lib/docker/cli-plugins
+COMPOSE_VERSION="v2.32.4"
+curl -fsSL "https://github.com/docker/compose/releases/download/$${COMPOSE_VERSION}/docker-compose-linux-x86_64" \
+  -o /usr/local/lib/docker/cli-plugins/docker-compose
+chmod +x /usr/local/lib/docker/cli-plugins/docker-compose
+
+# 4. Configure Docker daemon log rotation to prevent disk exhaustion
+mkdir -p /etc/docker
+cat <<'EOF' > /etc/docker/daemon.json
+{
+  "log-driver": "json-file",
+  "log-opts": {
+    "max-size": "10m",
+    "max-file": "3"
+  }
+}
+EOF
+
+# 5. Enable and start Docker and SSM Agent
+systemctl enable --now docker
+systemctl enable --now amazon-ssm-agent
+usermod -aG docker ec2-user || true
+
+# 6. Prepare TaskForge deployment and backup directories
+mkdir -p /opt/taskforge/backups
+chmod 750 /opt/taskforge
+echo "TaskForge bootstrap complete (${project_name} / ${environment})"
