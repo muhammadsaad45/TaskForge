@@ -1,8 +1,8 @@
-from contextlib import asynccontextmanager
 import logging
 import time
-from typing import AsyncIterator
 import uuid
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request, status
 from fastapi.responses import JSONResponse

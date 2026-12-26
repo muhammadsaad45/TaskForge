@@ -1,5 +1,8 @@
 # TaskForge
 
+[![CI Pipeline](https://github.com/muhammadsaad45/TaskForge/actions/workflows/ci.yml/badge.svg)](https://github.com/muhammadsaad45/TaskForge/actions/workflows/ci.yml)
+[![Security Analysis](https://github.com/muhammadsaad45/TaskForge/actions/workflows/security.yml/badge.svg)](https://github.com/muhammadsaad45/TaskForge/actions/workflows/security.yml)
+
 A containerized task-management REST API built with Python and FastAPI, designed as a Cloud & DevOps portfolio project demonstrating containerization, CI/CD, Infrastructure as Code (Terraform), observability, security hardening, and a cost-conscious AWS deployment.
 
 > **Deployment Note:** The AWS architecture is currently in planning/local build stages. No AWS resources have been provisioned by TaskForge yet.
@@ -9,7 +12,8 @@ A containerized task-management REST API built with Python and FastAPI, designed
 - **Initial Setup:** Complete — Git repository, Python virtual environment, modular FastAPI skeleton, `GET /health`.
 - **Milestone 1 (Backend & Database):** Complete — SQLAlchemy 2.0 models (`users`, `projects`, `tasks`), Alembic migrations, Argon2id password hashing, JWT authentication, user-isolated CRUD endpoints, project progress summaries, structured JSON logging, and automated tests.
 - **Milestone 2 (Docker & Docker Compose):** Complete — Multi-stage non-root `Dockerfile` (`python:3.11-slim-bookworm`, `uid=10001`), `docker-compose.yml` with PostgreSQL 16 (`postgres:16-alpine`), isolated `backend_net` (`internal: true`), persistent `postgres_data` volume, health checks, and verified persistence/recovery.
-- **Upcoming:** GitHub Actions CI/CD with Trivy & OIDC (Milestone 3), Terraform AWS infrastructure (single EC2 + Caddy HTTPS + ECR + S3 backups + SSM), and observability (Prometheus, Grafana, Loki, Alloy).
+- **Milestone 3 (CI/CD & Security Scanning):** Complete — GitHub Actions `CI Pipeline` (Ruff lint/format, Pytest, PostgreSQL 16 Alembic migration round-trip, Docker build, non-root UID check, Trivy image scan) and `Security Analysis` (Trivy filesystem/secret/misconfig scan + Checkov Terraform gate).
+- **Upcoming:** Terraform AWS infrastructure (Milestone 4), single EC2 + Caddy HTTPS + ECR + S3 backups + SSM deployment, and observability (Prometheus, Grafana, Loki, Alloy).
 
 ## Architecture & Repository Structure
 
@@ -24,15 +28,19 @@ TaskForge/
 │   ├── schemas/          # Pydantic request/response schemas
 │   ├── services/         # Business logic & owner-scoped queries
 │   └── main.py           # App factory, lifespan, request logging, safe error handling
+├── .github/workflows/    # GitHub Actions CI & Security pipelines
 ├── alembic/              # Database migrations
 ├── docker/               # Multi-stage Dockerfile & PID 1 entrypoint
+├── docs/                 # Architecture, CI/CD, and security docs
 ├── tests/                # Pytest + HTTPX automated test suite
 ├── .dockerignore
 ├── .env.example          # Environment variable template (no real secrets)
 ├── .gitattributes        # Enforces LF line endings for container scripts/configs
 ├── alembic.ini
 ├── docker-compose.yml    # Local FastAPI + PostgreSQL 16 stack
-└── requirements.txt
+├── pyproject.toml        # Ruff & Pytest configuration
+├── requirements.txt      # Production runtime dependencies
+└── requirements-dev.txt  # Development, test, and lint dependencies
 ```
 
 ## Prerequisites
@@ -48,9 +56,9 @@ TaskForge/
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 
-# 2. Install pinned dependencies
+# 2. Install pinned dependencies (including test and lint tools)
 python -m pip install --upgrade pip
-python -m pip install -r requirements.txt
+python -m pip install -r requirements-dev.txt
 
 # 3. Create your local .env from the template and set strong secrets
 Copy-Item .env.example .env
@@ -96,11 +104,21 @@ docker compose down -v
 - **Network isolation:** `db` (`postgres:16-alpine`) is attached **only** to `backend_net` (`internal: true`) with no published host port (`5432` is never exposed to the host or public network). `api` binds only to `127.0.0.1:8000`.
 - **Startup ordering & graceful shutdown:** `api` waits for `db` to pass `pg_isready` (`condition: service_healthy`), runs `alembic upgrade head` via [docker/entrypoint.py](docker/entrypoint.py), and uses `os.execvp` so Uvicorn runs as PID 1 and handles `SIGTERM`.
 
-## Automated Tests
+## Automated Tests & Code Quality
 
 ```powershell
+.\.venv\Scripts\python.exe -m ruff check .
+.\.venv\Scripts\python.exe -m ruff format --check .
 .\.venv\Scripts\python.exe -m pytest -v
 ```
+
+## CI/CD & Security Scanning
+
+Every push and pull request to `main` triggers two least-privilege (`contents: read`) GitHub Actions workflows:
+- **[CI Pipeline](file:///c:/Users/XTRA/Documents/Work/TaskForge/.github/workflows/ci.yml):** Runs Ruff lint/format checks, Pytest, an Alembic `upgrade head` -> `downgrade base` -> `upgrade head` round-trip against a live `postgres:16-alpine` service container, builds `docker/Dockerfile`, verifies non-root `uid=10001`, and scans the image with Trivy.
+- **[Security Analysis](file:///c:/Users/XTRA/Documents/Work/TaskForge/.github/workflows/security.yml):** Runs Trivy filesystem/secret/Dockerfile misconfiguration scans (also scheduled weekly) and prepares Checkov scanning for `terraform/`.
+
+See [docs/deployment/ci-cd.md](docs/deployment/ci-cd.md) for the full pipeline architecture and OIDC deployment roadmap.
 
 ## API Endpoints
 

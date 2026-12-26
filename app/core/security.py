@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import jwt
@@ -27,7 +27,7 @@ def create_access_token(subject: str) -> tuple[str, int]:
     """Create a signed JWT access token and return (token, expires_in_seconds)."""
     settings = get_settings()
     expires_in = settings.access_token_expire_minutes * 60
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     payload: dict[str, Any] = {
         "sub": subject,
         "iat": now,

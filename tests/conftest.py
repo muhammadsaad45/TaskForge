@@ -17,6 +17,7 @@ from app.database.session import engine
 
 get_settings.cache_clear()
 
+
 # Ensure SQLite enforces foreign key constraints (for ON DELETE CASCADE)
 @event.listens_for(engine, "connect")
 def _set_sqlite_pragma(dbapi_connection, connection_record) -> None:
@@ -24,6 +25,7 @@ def _set_sqlite_pragma(dbapi_connection, connection_record) -> None:
         cursor = dbapi_connection.cursor()
         cursor.execute("PRAGMA foreign_keys=ON")
         cursor.close()
+
 
 from app.main import app  # noqa: E402
 

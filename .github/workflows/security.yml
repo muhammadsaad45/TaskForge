@@ -1,0 +1,99 @@
+name: Security Analysis
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  trivy-repo-scan:
+    name: Dependency, Secret & Dockerfile Misconfig Scan
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Generate Trivy filesystem & secret report
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln,secret,misconfig
+          format: table
+          output: trivy-fs-report.txt
+          severity: CRITICAL,HIGH,MEDIUM
+          exit-code: "0"
+
+      - name: Publish Trivy filesystem report to summary
+        run: |
+          {
+            echo "## Trivy Repository Scan (Vulnerabilities, Secrets, Misconfigurations)"
+            echo '```text'
+            cat trivy-fs-report.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload Trivy filesystem report artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: trivy-filesystem-report
+          path: trivy-fs-report.txt
+          retention-days: 30
+
+      - name: Enforce Trivy filesystem gate (CRITICAL/HIGH)
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln,secret,misconfig
+          format: table
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "1"
+
+  terraform-iac-scan:
+    name: Terraform IaC Security Gate (Checkov)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Check for Terraform files
+        id: tf_check
+        run: |
+          if [ -d terraform ] && find terraform -name "*.tf" -print -quit | grep -q .; then
+            echo "has_tf=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_tf=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Set up Python 3.11 for Checkov
+        if: steps.tf_check.outputs.has_tf == 'true'
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+
+      - name: Run Checkov on Terraform configuration
+        if: steps.tf_check.outputs.has_tf == 'true'
+        run: |
+          pip install --no-cache-dir checkov
+          checkov -d terraform --compact
+
+      - name: Report Terraform IaC status when not yet provisioned
+        if: steps.tf_check.outputs.has_tf == 'false'
+        run: |
+          {
+            echo "## Terraform IaC Security Gate (Checkov)"
+            echo "No \`.tf\` files present yet under \`terraform/\` (scheduled for Milestone 4)."
+          } >> "$GITHUB_STEP_SUMMARY"

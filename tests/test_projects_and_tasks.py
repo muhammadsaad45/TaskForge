@@ -152,7 +152,9 @@ def test_user_data_isolation(
 
     # User B gets 404 on direct project/task access, update, delete, and summary
     assert client.get(f"/projects/{proj_a['id']}", headers=user_b_headers).status_code == 404
-    assert client.get(f"/projects/{proj_a['id']}/summary", headers=user_b_headers).status_code == 404
+    assert (
+        client.get(f"/projects/{proj_a['id']}/summary", headers=user_b_headers).status_code == 404
+    )
     assert (
         client.put(
             f"/projects/{proj_a['id']}",

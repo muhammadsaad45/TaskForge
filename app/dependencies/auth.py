@@ -29,7 +29,7 @@ def get_current_user(
         subject = payload.get("sub")
         user_id = int(subject) if subject is not None else None
     except (jwt.PyJWTError, ValueError, TypeError):
-        raise auth_error
+        raise auth_error from None
 
     if user_id is None:
         raise auth_error

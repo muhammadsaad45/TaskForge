@@ -1,8 +1,9 @@
 from datetime import date, datetime
-from enum import Enum
+from enum import StrEnum
 from typing import TYPE_CHECKING
 
-from sqlalchemy import Date, DateTime, Enum as SAEnum, ForeignKey, String, Text, func
+from sqlalchemy import Date, DateTime, ForeignKey, String, Text, func
+from sqlalchemy import Enum as SAEnum
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database.base import Base
@@ -11,7 +12,7 @@ if TYPE_CHECKING:
     from app.models.project import Project
 
 
-class TaskPriority(str, Enum):
+class TaskPriority(StrEnum):
     """Task priority levels."""
 
     LOW = "Low"
@@ -19,7 +20,7 @@ class TaskPriority(str, Enum):
     HIGH = "High"
 
 
-class TaskStatus(str, Enum):
+class TaskStatus(StrEnum):
     """Task workflow statuses."""
 
     TODO = "To Do"

@@ -24,3 +24,5 @@ monitoring/
 .vscode/
 .idea/
 docker-compose*.yml
+pyproject.toml
+requirements-dev.txt
