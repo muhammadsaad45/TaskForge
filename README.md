@@ -8,7 +8,8 @@ A containerized task-management REST API built with Python and FastAPI, designed
 
 - **Initial Setup:** Complete — Git repository, Python virtual environment, modular FastAPI skeleton, `GET /health`.
 - **Milestone 1 (Backend & Database):** Complete — SQLAlchemy 2.0 models (`users`, `projects`, `tasks`), Alembic migrations, Argon2id password hashing, JWT authentication, user-isolated CRUD endpoints, project progress summaries, structured JSON logging, and automated tests.
-- **Upcoming:** Docker & Docker Compose (Milestone 2), GitHub Actions CI/CD with OIDC, Terraform AWS infrastructure (single EC2 + Caddy HTTPS + ECR + S3 backups + SSM), and observability (Prometheus, Grafana, Loki, Alloy).
+- **Milestone 2 (Docker & Docker Compose):** Complete — Multi-stage non-root `Dockerfile` (`python:3.11-slim-bookworm`, `uid=10001`), `docker-compose.yml` with PostgreSQL 16 (`postgres:16-alpine`), isolated `backend_net` (`internal: true`), persistent `postgres_data` volume, health checks, and verified persistence/recovery.
+- **Upcoming:** GitHub Actions CI/CD with Trivy & OIDC (Milestone 3), Terraform AWS infrastructure (single EC2 + Caddy HTTPS + ECR + S3 backups + SSM), and observability (Prometheus, Grafana, Loki, Alloy).
 
 ## Architecture & Repository Structure
 
@@ -24,9 +25,13 @@ TaskForge/
 │   ├── services/         # Business logic & owner-scoped queries
 │   └── main.py           # App factory, lifespan, request logging, safe error handling
 ├── alembic/              # Database migrations
+├── docker/               # Multi-stage Dockerfile & PID 1 entrypoint
 ├── tests/                # Pytest + HTTPX automated test suite
+├── .dockerignore
 ├── .env.example          # Environment variable template (no real secrets)
+├── .gitattributes        # Enforces LF line endings for container scripts/configs
 ├── alembic.ini
+├── docker-compose.yml    # Local FastAPI + PostgreSQL 16 stack
 └── requirements.txt
 ```
 
@@ -63,6 +68,33 @@ Once running:
 - Swagger UI: `http://127.0.0.1:8000/docs`
 - Liveness check: `http://127.0.0.1:8000/health`
 - Database readiness check: `http://127.0.0.1:8000/health/db`
+
+## Run with Docker Compose (Recommended)
+
+```powershell
+# 1. Create your local .env from the template and set strong POSTGRES_PASSWORD & JWT_SECRET_KEY
+Copy-Item .env.example .env
+
+# 2. Build and start the API + PostgreSQL 16 stack
+docker compose up --build
+
+# Or run detached and wait for health checks:
+docker compose up -d --build --wait
+docker compose ps
+docker compose logs -f api
+
+# 3. Stop containers while preserving the persistent postgres_data volume
+docker compose down
+
+# 4. Stop containers AND wipe persistent database data (destructive)
+docker compose down -v
+```
+
+### Container Security & Network Isolation
+- **Multi-stage build:** [docker/Dockerfile](docker/Dockerfile) compiles dependencies in a `builder` stage (`python:3.11-slim-bookworm`) and copies only `/opt/venv` and app code into `runtime`.
+- **Non-root execution:** The API container runs as `appuser` (`uid=10001`, `gid=10001`) with `no-new-privileges:true` and `init: true`.
+- **Network isolation:** `db` (`postgres:16-alpine`) is attached **only** to `backend_net` (`internal: true`) with no published host port (`5432` is never exposed to the host or public network). `api` binds only to `127.0.0.1:8000`.
+- **Startup ordering & graceful shutdown:** `api` waits for `db` to pass `pg_isready` (`condition: service_healthy`), runs `alembic upgrade head` via [docker/entrypoint.py](docker/entrypoint.py), and uses `os.execvp` so Uvicorn runs as PID 1 and handles `SIGTERM`.
 
 ## Automated Tests
 
