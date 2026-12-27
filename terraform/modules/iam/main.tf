@@ -169,12 +169,18 @@ data "aws_iam_policy_document" "github_actions_deploy" {
   }
 
   statement {
-    sid     = "SSMSendDeployCommand"
+    sid       = "SSMSendDeployDocument"
+    effect    = "Allow"
+    actions   = ["ssm:SendCommand"]
+    resources = ["arn:aws:ssm:${var.aws_region}::document/AWS-RunShellScript"]
+  }
+
+  statement {
+    sid     = "SSMSendDeployInstance"
     effect  = "Allow"
     actions = ["ssm:SendCommand"]
     resources = [
-      "arn:aws:ssm:${var.aws_region}::document/AWS-RunShellScript",
-      "arn:aws:ec2:${var.aws_region}:*:instance/*",
+      "arn:aws:ec2:${var.aws_region}:${data.aws_caller_identity.current.account_id}:instance/*",
     ]
 
     condition {
@@ -194,7 +200,7 @@ data "aws_iam_policy_document" "github_actions_deploy" {
     sid       = "SSMReadCommandInvocation"
     effect    = "Allow"
     actions   = ["ssm:GetCommandInvocation", "ssm:ListCommandInvocations"]
-    resources = ["arn:aws:ssm:${var.aws_region}:*:*"]
+    resources = ["*"]
   }
 }
 

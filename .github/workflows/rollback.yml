@@ -1,0 +1,97 @@
+name: Production Rollback
+
+on:
+  workflow_dispatch:
+    inputs:
+      target_image:
+        description: "Optional full ECR image URI to roll back to (leave empty for previous known-good image)"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: production-deploy
+  cancel-in-progress: false
+
+jobs:
+  rollback:
+    name: Rollback EC2 Production Image via SSM
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Configure AWS credentials via GitHub OIDC
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_OIDC_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - name: Execute rollback on EC2 via AWS SSM Run Command
+        run: |
+          jq -n \
+            --arg img "${{ inputs.target_image }}" \
+            --arg reg "${{ vars.AWS_REGION }}" \
+            '{
+              commands: [
+                "set -euo pipefail",
+                ("AWS_REGION=" + $reg + " bash /opt/taskforge/repo/scripts/rollback-ec2.sh " + $img)
+              ]
+            }' > /tmp/ssm-rollback.json
+
+          CMD_ID=$(aws ssm send-command \
+            --region "${{ vars.AWS_REGION }}" \
+            --instance-ids "${{ vars.EC2_INSTANCE_ID }}" \
+            --document-name "AWS-RunShellScript" \
+            --parameters file:///tmp/ssm-rollback.json \
+            --query "Command.CommandId" \
+            --output text)
+          echo "SSM_CMD_ID=${CMD_ID}" >> "$GITHUB_ENV"
+
+          STATUS="Pending"
+          for i in $(seq 1 30); do
+            sleep 5
+            STATUS=$(aws ssm get-command-invocation \
+              --region "${{ vars.AWS_REGION }}" \
+              --command-id "${CMD_ID}" \
+              --instance-id "${{ vars.EC2_INSTANCE_ID }}" \
+              --query "Status" \
+              --output text || echo "Pending")
+            if [ "${STATUS}" = "Success" ] || [ "${STATUS}" = "Failed" ] || [ "${STATUS}" = "Cancelled" ] || [ "${STATUS}" = "TimedOut" ]; then
+              break
+            fi
+          done
+
+          aws ssm get-command-invocation \
+            --region "${{ vars.AWS_REGION }}" \
+            --command-id "${CMD_ID}" \
+            --instance-id "${{ vars.EC2_INSTANCE_ID }}" \
+            --query "StandardOutputContent" \
+            --output text
+
+          if [ "${STATUS}" != "Success" ]; then
+            aws ssm get-command-invocation \
+              --region "${{ vars.AWS_REGION }}" \
+              --command-id "${CMD_ID}" \
+              --instance-id "${{ vars.EC2_INSTANCE_ID }}" \
+              --query "StandardErrorContent" \
+              --output text >&2
+            exit 1
+          fi
+
+      - name: Verify live HTTPS health after rollback
+        run: |
+          DB_RES=$(curl -fsS --retry 5 --retry-delay 3 "https://${{ vars.APP_DOMAIN }}/health/db")
+          echo "${DB_RES}"
+          echo "${DB_RES}" | grep -q '"connected"'
+
+      - name: Write rollback summary
+        if: always()
+        run: |
+          {
+            echo "## Production Rollback (OIDC + SSM)"
+            echo "- **Target Input:** \`${{ inputs.target_image || 'previous_good_image' }}\`"
+            echo "- **SSM Command ID:** \`${SSM_CMD_ID:-n/a}\`"
+            echo "- **Live URL:** https://${{ vars.APP_DOMAIN }}/health/db"
+          } >> "$GITHUB_STEP_SUMMARY"
