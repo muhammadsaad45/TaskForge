@@ -15,7 +15,8 @@ A containerized task-management REST API built with Python and FastAPI, designed
 - **Milestone 3 (CI/CD & Security Scanning):** Complete — GitHub Actions `CI Pipeline` (Ruff lint/format, Pytest, PostgreSQL 16 Alembic migration round-trip, Docker build, non-root UID check, Trivy image scan) and `Security Analysis` (Trivy filesystem/secret/misconfig scan + Checkov Terraform gate).
 - **Milestone 4 (Terraform AWS IaC):** Complete — Modular `us-east-1` Terraform (`networking`, `s3_backups`, `ecr`, `iam` with GitHub OIDC, `ec2` with IMDSv2 + SSM, `monitoring`) provisioned live (`i-07d09b317c2f635f4`).
 - **Live HTTPS & Production Stack (Steps 10–12):** Complete — Caddy automatic Let's Encrypt HTTPS (`https://task-forge.duckdns.org`), PostgreSQL 16 (`internal: true` network), and FastAPI deployed via AWS SSM (zero SSH port 22).
-- **Upcoming:** Amazon ECR + GitHub OIDC automated CD pipeline with rollback, Prometheus/Grafana/Loki/Alloy observability, automated S3 backups, and failure/recovery incident reports.
+- **Automated OIDC CI/CD & Rollback (Step 13):** Complete — GitHub Actions authenticates via keyless OIDC to push immutable `sha-*` images to Amazon ECR, deploys via AWS SSM (`scripts/deploy-ec2.sh`), verifies `https://task-forge.duckdns.org/health/db`, and supports one-click rollback (`rollback.yml` / `scripts/rollback-ec2.sh`).
+- **Upcoming:** Prometheus/Grafana/Loki/Alloy observability, automated S3 backups, and failure/recovery incident reports.
 
 ## Architecture & Repository Structure
 
