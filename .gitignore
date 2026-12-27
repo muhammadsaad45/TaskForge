@@ -18,6 +18,8 @@ htmlcov/
 .terraform/
 *.tfvars
 !*.tfvars.example
+tfplan
+*.tfplan
 crash.log
 
 # IDEs & OS

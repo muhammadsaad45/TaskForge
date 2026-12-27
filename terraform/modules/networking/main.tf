@@ -84,7 +84,7 @@ resource "aws_vpc_security_group_ingress_rule" "https" {
 resource "aws_vpc_security_group_ingress_rule" "http_acme" {
   # checkov:skip=CKV_AWS_260:Port 80 is required solely for Caddy ACME HTTP-01 validation and automatic 308 redirect to HTTPS (443)
   security_group_id = aws_security_group.ec2.id
-  description       = "Allow inbound HTTP strictly for Let's Encrypt ACME HTTP-01 challenge and 308 redirect to HTTPS"
+  description       = "Allow inbound HTTP strictly for Lets Encrypt ACME HTTP-01 challenge and 308 redirect to HTTPS"
   ip_protocol       = "tcp"
   from_port         = 80
   to_port           = 80
