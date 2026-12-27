@@ -5,7 +5,7 @@
 
 A containerized task-management REST API built with Python and FastAPI, designed as a Cloud & DevOps portfolio project demonstrating containerization, CI/CD, Infrastructure as Code (Terraform), observability, security hardening, and a cost-conscious AWS deployment.
 
-> **Deployment Note:** Terraform Infrastructure as Code (`us-east-1`) is statically validated and Checkov-scanned. **No AWS resources have been provisioned yet** pending Step 9 plan and cost approval.
+> **Live Deployment:** TaskForge is live on AWS (`us-east-1`, single `t3.micro` EC2 + Caddy HTTPS) at **https://task-forge.duckdns.org/docs**. See [docs/deployment/cost-and-deployment-plan.md](docs/deployment/cost-and-deployment-plan.md) for cost controls and limitations.
 
 ## Current Status
 
@@ -13,8 +13,9 @@ A containerized task-management REST API built with Python and FastAPI, designed
 - **Milestone 1 (Backend & Database):** Complete — SQLAlchemy 2.0 models (`users`, `projects`, `tasks`), Alembic migrations, Argon2id password hashing, JWT authentication, user-isolated CRUD endpoints, project progress summaries, structured JSON logging, and automated tests.
 - **Milestone 2 (Docker & Docker Compose):** Complete — Multi-stage non-root `Dockerfile` (`python:3.11-slim-bookworm`, `uid=10001`), `docker-compose.yml` with PostgreSQL 16 (`postgres:16-alpine`), isolated `backend_net` (`internal: true`), persistent `postgres_data` volume, health checks, and verified persistence/recovery.
 - **Milestone 3 (CI/CD & Security Scanning):** Complete — GitHub Actions `CI Pipeline` (Ruff lint/format, Pytest, PostgreSQL 16 Alembic migration round-trip, Docker build, non-root UID check, Trivy image scan) and `Security Analysis` (Trivy filesystem/secret/misconfig scan + Checkov Terraform gate).
-- **Milestone 4 (Terraform AWS IaC):** Complete (Static Validation & Checkov) — Modular `us-east-1` Terraform (`networking`, `s3_backups`, `ecr`, `iam` with GitHub OIDC, `ec2` with IMDSv2 + SSM, `monitoring`) with `dev` and `production` environments. Pending Step 9 approval before `terraform plan`/`apply`.
-- **Upcoming:** Live EC2 provisioning, Caddy HTTPS, ECR + SSM OIDC CD pipeline, Prometheus/Grafana/Loki/Alloy observability, S3 backups, and failure/recovery testing.
+- **Milestone 4 (Terraform AWS IaC):** Complete — Modular `us-east-1` Terraform (`networking`, `s3_backups`, `ecr`, `iam` with GitHub OIDC, `ec2` with IMDSv2 + SSM, `monitoring`) provisioned live (`i-07d09b317c2f635f4`).
+- **Live HTTPS & Production Stack (Steps 10–12):** Complete — Caddy automatic Let's Encrypt HTTPS (`https://task-forge.duckdns.org`), PostgreSQL 16 (`internal: true` network), and FastAPI deployed via AWS SSM (zero SSH port 22).
+- **Upcoming:** Amazon ECR + GitHub OIDC automated CD pipeline with rollback, Prometheus/Grafana/Loki/Alloy observability, automated S3 backups, and failure/recovery incident reports.
 
 ## Architecture & Repository Structure
 
@@ -133,6 +134,7 @@ terraform -chdir=terraform/environments/dev validate
 ```
 
 - **Architecture & Upgrade Plan:** [docs/architecture/aws-architecture.md](docs/architecture/aws-architecture.md)
+- **Live HTTPS & EC2 Deployment:** [docs/deployment/https-and-ec2-deployment.md](docs/deployment/https-and-ec2-deployment.md)
 - **Cost & Pre-Deployment Review:** [docs/deployment/cost-and-deployment-plan.md](docs/deployment/cost-and-deployment-plan.md)
 - **Checkov IaC Scan Results (122 passed, 0 failed):** [docs/security/checkov-scan-results.md](docs/security/checkov-scan-results.md)
 
