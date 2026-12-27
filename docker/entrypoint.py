@@ -4,7 +4,10 @@ import sys
 
 
 def main() -> None:
-    """Optionally run Alembic migrations and exec Uvicorn as PID 1."""
+    """Run custom command if provided, or optionally migrate and exec Uvicorn as PID 1."""
+    if len(sys.argv) > 1:
+        os.execvp(sys.argv[1], sys.argv[1:])
+
     run_migrations = os.getenv("RUN_MIGRATIONS", "true").strip().lower() in {
         "1",
         "true",
