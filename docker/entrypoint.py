@@ -20,6 +20,7 @@ def main() -> None:
     port = os.getenv("APP_PORT", "8000")
     keep_alive = os.getenv("UVICORN_TIMEOUT_KEEP_ALIVE", "15")
     graceful_shutdown = os.getenv("UVICORN_TIMEOUT_GRACEFUL_SHUTDOWN", "15")
+    forwarded_allow_ips = os.getenv("FORWARDED_ALLOW_IPS", "*")
 
     os.execvp(
         sys.executable,
@@ -32,6 +33,9 @@ def main() -> None:
             host,
             "--port",
             port,
+            "--proxy-headers",
+            "--forwarded-allow-ips",
+            forwarded_allow_ips,
             "--timeout-keep-alive",
             keep_alive,
             "--timeout-graceful-shutdown",

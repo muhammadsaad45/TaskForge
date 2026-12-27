@@ -24,5 +24,7 @@ monitoring/
 .vscode/
 .idea/
 docker-compose*.yml
+docker/Caddyfile
+.env.production.example
 pyproject.toml
 requirements-dev.txt
