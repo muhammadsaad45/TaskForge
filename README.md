@@ -16,7 +16,8 @@ A containerized task-management REST API built with Python and FastAPI, designed
 - **Milestone 4 (Terraform AWS IaC):** Complete — Modular `us-east-1` Terraform (`networking`, `s3_backups`, `ecr`, `iam` with GitHub OIDC, `ec2` with IMDSv2 + SSM, `monitoring`) provisioned live (`i-07d09b317c2f635f4`).
 - **Live HTTPS & Production Stack (Steps 10–12):** Complete — Caddy automatic Let's Encrypt HTTPS (`https://task-forge.duckdns.org`), PostgreSQL 16 (`internal: true` network), and FastAPI deployed via AWS SSM (zero SSH port 22).
 - **Automated OIDC CI/CD & Rollback (Step 13):** Complete — GitHub Actions authenticates via keyless OIDC to push immutable `sha-*` images to Amazon ECR, deploys via AWS SSM (`scripts/deploy-ec2.sh`), verifies `https://task-forge.duckdns.org/health/db`, and supports one-click rollback (`rollback.yml` / `scripts/rollback-ec2.sh`).
-- **Upcoming:** Prometheus/Grafana/Loki/Alloy observability, automated S3 backups, and failure/recovery incident reports.
+- **Monitoring & Observability (Step 14 / Milestone 5):** Complete — FastAPI Prometheus `/metrics`, Prometheus alert rules, Grafana Alloy log collection, Loki (7-day retention), and pre-provisioned `TaskForge Overview` Grafana dashboard (private-only via SSM port forwarding on EC2).
+- **Upcoming:** Automated S3 database backups & restore testing, security audit summary, and failure/recovery incident reports.
 
 ## Architecture & Repository Structure
 
@@ -34,7 +35,9 @@ TaskForge/
 ├── .github/workflows/    # GitHub Actions CI & Security pipelines
 ├── alembic/              # Database migrations
 ├── docker/               # Multi-stage Dockerfile & PID 1 entrypoint
-├── docs/                 # Architecture, CI/CD, and security docs
+├── docs/                 # Architecture, CI/CD, security, and observability docs
+├── monitoring/           # Prometheus, alerts, Loki, Alloy, and Grafana dashboards
+├── scripts/              # EC2 SSM deployment and rollback scripts
 ├── terraform/            # Modular AWS IaC (us-east-1) + dev/production envs
 ├── tests/                # Pytest + HTTPX automated test suite
 ├── .dockerignore
@@ -136,6 +139,7 @@ terraform -chdir=terraform/environments/dev validate
 
 - **Architecture & Upgrade Plan:** [docs/architecture/aws-architecture.md](docs/architecture/aws-architecture.md)
 - **Live HTTPS & EC2 Deployment:** [docs/deployment/https-and-ec2-deployment.md](docs/deployment/https-and-ec2-deployment.md)
+- **Monitoring & Observability:** [docs/troubleshooting/monitoring-and-observability.md](docs/troubleshooting/monitoring-and-observability.md)
 - **Cost & Pre-Deployment Review:** [docs/deployment/cost-and-deployment-plan.md](docs/deployment/cost-and-deployment-plan.md)
 - **Checkov IaC Scan Results (122 passed, 0 failed):** [docs/security/checkov-scan-results.md](docs/security/checkov-scan-results.md)
 

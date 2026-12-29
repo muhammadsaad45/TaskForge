@@ -14,6 +14,7 @@ APP_DIR="/opt/taskforge"
 REPO_DIR="${APP_DIR}/repo"
 ENV_FILE="${APP_DIR}/.env"
 COMPOSE_FILE="${REPO_DIR}/docker-compose.prod.yml"
+MONITORING_COMPOSE_FILE="${REPO_DIR}/docker-compose.monitoring.yml"
 PREV_FILE="${APP_DIR}/.previous_good_image"
 CURR_FILE="${APP_DIR}/.current_good_image"
 DEPLOY_LOG="${APP_DIR}/deploy.log"
@@ -28,6 +29,14 @@ if [ ! -f "${ENV_FILE}" ]; then
   echo "ERROR: ${ENV_FILE} not found" >&2
   exit 1
 fi
+
+if ! grep -q "^GRAFANA_ADMIN_USER=" "${ENV_FILE}"; then
+  echo "GRAFANA_ADMIN_USER=admin" >> "${ENV_FILE}"
+fi
+if ! grep -q "^GRAFANA_ADMIN_PASSWORD=" "${ENV_FILE}"; then
+  echo "GRAFANA_ADMIN_PASSWORD=$(openssl rand -hex 16)" >> "${ENV_FILE}"
+fi
+chmod 600 "${ENV_FILE}"
 
 CURRENT_IMAGE=""
 if grep -q "^TASKFORGE_IMAGE=" "${ENV_FILE}"; then
@@ -100,5 +109,21 @@ fi
 
 echo "${NEW_IMAGE}" > "${CURR_FILE}"
 docker image prune -f >/dev/null 2>&1 || true
-docker compose --env-file "${ENV_FILE}" -f "${COMPOSE_FILE}" ps
+
+if [ -f "${MONITORING_COMPOSE_FILE}" ]; then
+  echo "Deploying private observability stack (Prometheus, Loki, Alloy, Grafana)..."
+  docker compose --env-file "${ENV_FILE}" -f "${COMPOSE_FILE}" -f "${MONITORING_COMPOSE_FILE}" up -d prometheus loki alloy grafana
+  sleep 18
+  echo "=== Observability Verification ==="
+  curl -fsS "http://127.0.0.1:8000/metrics" | grep -E "^taskforge_db_up " || true
+  curl -fsS "http://127.0.0.1:9090/api/v1/targets" | grep -o '"health":"[^"]*"' | head -n 4 || true
+  curl -fsS "http://127.0.0.1:9090/api/v1/rules" | grep -o '"name":"TaskForge[^"]*"' || true
+  curl -fsS "http://127.0.0.1:3100/loki/api/v1/label/compose_service/values" || true
+  echo ""
+  curl -fsS "http://127.0.0.1:3000/api/health" || true
+  echo ""
+  free -h
+fi
+
+docker compose --env-file "${ENV_FILE}" -f "${COMPOSE_FILE}" -f "${MONITORING_COMPOSE_FILE}" ps
 echo "[$(date -u +"%Y-%m-%dT%H:%M:%SZ")] Deployment succeeded: ${NEW_IMAGE}"

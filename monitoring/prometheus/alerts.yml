@@ -1,0 +1,43 @@
+groups:
+  - name: taskforge-alerts
+    rules:
+      - alert: TaskForgeAPIDown
+        expr: up{job="taskforge-api"} == 0
+        for: 30s
+        labels:
+          severity: critical
+        annotations:
+          summary: "TaskForge API is unreachable"
+          description: "Prometheus cannot scrape TaskForge /metrics for more than 30 seconds."
+
+      - alert: TaskForgeDatabaseDown
+        expr: taskforge_db_up == 0
+        for: 30s
+        labels:
+          severity: critical
+        annotations:
+          summary: "TaskForge PostgreSQL database is unavailable"
+          description: "TaskForge /metrics reported taskforge_db_up == 0 for more than 30 seconds."
+
+      - alert: TaskForgeHigh5xxErrorRate
+        expr: >
+          (
+            sum(rate(http_requests_total{status_code=~"5.."}[5m]))
+            /
+            clamp_min(sum(rate(http_requests_total[5m])), 1e-9)
+          ) > 0.05
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "TaskForge 5xx error rate exceeds 5%"
+          description: "More than 5% of HTTP requests returned 5xx status codes over the last 5 minutes."
+
+      - alert: TaskForgeHighLatencyP95
+        expr: histogram_quantile(0.95, sum(rate(http_request_duration_seconds_bucket[5m])) by (le)) > 0.5
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "TaskForge p95 latency exceeds 500ms"
+          description: "95th percentile HTTP response latency has been above 0.5s for 2 minutes."

@@ -7,6 +7,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings, get_settings
+from app.core.metrics import DB_UP
 from app.database.session import get_db
 
 logger = logging.getLogger("taskforge.health")
@@ -30,11 +31,13 @@ def database_health_check(db: Session = Depends(get_db)) -> JSONResponse:
     """Verify database connectivity by executing a lightweight SELECT 1 query."""
     try:
         db.execute(text("SELECT 1"))
+        DB_UP.set(1)
         return JSONResponse(
             status_code=status.HTTP_200_OK,
             content={"status": "ok", "database": "connected"},
         )
     except SQLAlchemyError:
+        DB_UP.set(0)
         logger.exception("Database readiness check failed")
         return JSONResponse(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,

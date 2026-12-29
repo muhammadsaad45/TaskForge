@@ -9,6 +9,9 @@
 		-Server
 	}
 
+	@metrics path /metrics
+	respond @metrics 403
+
 	reverse_proxy api:8000
 
 	log {
